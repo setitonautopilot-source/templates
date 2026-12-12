@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free template: Auto-Sort Gmail Into Labels and Forward Invoices | Set It On Autopilot</title><meta name="description" content="Make Gmail label invoices, client requests and receipts by itself, and forward invoices to your accounting inbox automatically. Free, no coding skills needed."><style>
+:root{--ink:#111317;--ink2:#181B21;--paper:#F4F1EA;--amber:#FFB020;--teal:#2EC4B6;--mute:#8A8F99}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);
+font:17px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:820px;margin:0 auto;padding:32px 20px 80px}
+header .brand{color:var(--amber);font-weight:800;letter-spacing:.02em;text-decoration:none}
+h1{font-size:2rem;line-height:1.2;margin:.6em 0 .3em}h2{color:var(--amber);margin-top:2em}
+h3{margin-top:1.5em}a{color:var(--teal)}.lead{color:#cfd3da;font-size:1.1rem}
+code{background:var(--ink2);padding:.1em .35em;border-radius:6px;font-size:.92em}
+pre{background:var(--ink2);padding:16px;border-radius:12px;overflow:auto;position:relative}
+pre code{padding:0;background:none}
+.copy{position:absolute;top:8px;right:8px;background:var(--amber);color:#141210;border:0;border-radius:8px;
+padding:4px 10px;font-weight:700;cursor:pointer}
+p>code,li>code{word-break:break-word}
+table{border-collapse:collapse;width:100%;margin:1em 0}th,td{border:1px solid #2a2f38;padding:8px;text-align:left}
+.video{display:inline-block;margin:12px 0;padding:10px 16px;border-radius:999px;background:var(--amber);
+color:#141210;font-weight:800;text-decoration:none}
+.cta{margin-top:48px;padding:24px;border-radius:16px;background:var(--ink2);border:1px solid #2a2f38}
+.cta h2{margin-top:0}.cta a.btn{display:inline-block;margin-top:8px;padding:10px 16px;border-radius:999px;
+background:var(--teal);color:#0b1a19;font-weight:800;text-decoration:none}
+.list a{display:block;padding:14px 0;border-bottom:1px solid #2a2f38;font-weight:700;text-decoration:none}
+footer{margin-top:48px;color:var(--mute);font-size:.9rem}
+</style></head><body><main><header><a class="brand" href="https://setitonautopilot-source.github.io/templates/">⚡ Set It On Autopilot · Free templates</a></header><h1>Free template: Auto-Sort Gmail Into Labels and Forward Invoices</h1><p class="lead">Make Gmail label invoices, client requests and receipts by itself, and forward invoices to your accounting inbox automatically. Free, no coding skills needed.</p><a class="video" href="https://youtu.be/u50BJwHyCws">▶ Watch the step-by-step video</a><h1>Gmail Auto-Sort + Invoice Forward Template</h1>
+<h2>What it does</h2>
+<p>A Gmail filter labels known clients instantly. A Google Apps Script runs every 10 minutes, labels invoices and receipts by subject keywords, and forwards invoices to one accounting address.</p>
+<h2>Where to get it</h2>
+<p>This template (script + checklist) is published as its own free download, linked in the video description. The Autopilot Starter Kit newsletter is a separate bonus.</p>
+<h2>Part 1: Gmail filters (client requests)</h2>
+<p>Filter 1 (permanent)
+- Settings &gt; See all settings &gt; Filters and Blocked Addresses &gt; Create a new filter
+- From: <code>@brightpathstudio.example OR @northwindcafe.example</code>
+- Never use just <code>@gmail.com</code> (it would label every Gmail sender).
+- Actions: Apply the label <code>Client-Requests</code>; Never send it to Spam</p>
+<p>Filter 2 (temporary, testing only)
+- From: your full second test address AND Subject: <code>logo review</code>
+- Action: Apply the label <code>Client-Requests</code>
+- Both fields must match, so the invoice and receipt test emails sent from the same address are NOT labeled by the filter.
+- Delete this filter when testing is done.</p>
+<h2>Part 2: Apps Script (Invoices and Receipts)</h2>
+<p>Project name: Gmail Autopilot</p>
+<pre><code class="language-javascript">var CONFIG = {
+  ACCOUNTING_EMAIL: 'your-own-second-inbox@example.com',
+  LOOKBACK: 'newer_than:2d',
+  RULES: [
+    { label: 'Invoices', query: 'in:inbox subject:(invoice OR overdue)', forward: true },
+    { label: 'Receipts', query: 'in:inbox subject:(receipt OR confirmation)', forward: false }
+  ]
+};
+
+function sortInbox() {
+  CONFIG.RULES.forEach(function (rule) {
+    var label = GmailApp.getUserLabelByName(rule.label) || GmailApp.createLabel(rule.label);
+    var q = rule.query + ' ' + CONFIG.LOOKBACK + ' -label:' + rule.label;
+    GmailApp.search(q, 0, 50).forEach(function (thread) {
+      if (rule.forward) {
+        try {
+          var msgs = thread.getMessages();
+          msgs[msgs.length - 1].forward(CONFIG.ACCOUNTING_EMAIL);
+        } catch (e) {
+          console.error('Forward failed: ' + e);
+          return; // leave thread unlabeled, retry next run
+        }
+      }
+      thread.addLabel(label);
+    });
+  });
+}
+</code></pre>
+<p>Client requests are handled by the Gmail filter, not by the script.</p>
+<h2>How sortInbox works</h2>
+<ol>
+<li>For each rule, get (or create) its label.</li>
+<li>Build a search: rule query + LOOKBACK + <code>-label:&lt;that label&gt;</code>.</li>
+<li>For each thread found (max 50 per rule per run): forward the newest message if the rule says forward (inside try/catch), THEN add the label.</li>
+</ol>
+<h2>Before the first run (mandatory)</h2>
+<p>Set ACCOUNTING_EMAIL to your own second inbox. LOOKBACK is <code>newer_than:2d</code>, so the first run forwards any matching real invoices from the last 2 days, and these must not reach your real accountant before you have tested. Setting LOOKBACK to <code>newer_than:1d</code> is only an extra measure; it still forwards real invoices from the last 24 hours.</p>
+<h2>Trigger</h2>
+<ul>
+<li>Function: sortInbox | Deployment: Head | Event source: Time-driven | Minutes timer | Every 10 minutes</li>
+</ul>
+<h2>Double forwards, replies and failures</h2>
+<p>Each rule excludes threads that already have its label (<code>-label:Invoices</code>). The forward happens first and the label second, so a normal thread is forwarded once and then skipped. Caveat: a new reply such as 'Re: Invoice 1042' may arrive without the label, so the thread can be found again and the newest message (the reply) forwarded too. Treat this as possible until verified.
+forward() is wrapped in try/catch. If it fails (quota, error), that thread stays unlabeled and is retried next run, and the other rules keep running.</p>
+<h2>Example input</h2>
+<table>
+<thead>
+<tr>
+<th>Subject</th>
+<th>From</th>
+<th>Expected result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Invoice 1042 for April (PDF attached)</td>
+<td>your second test address</td>
+<td>Label Invoices + forwarded to ACCOUNTING_EMAIL (no Client-Requests label)</td>
+</tr>
+<tr>
+<td>Can we move the logo review to Thursday?</td>
+<td>your second test address (or anna@brightpathstudio.example)</td>
+<td>Label Client-Requests (by filter)</td>
+</tr>
+<tr>
+<td>Your receipt from Paper and Pixel</td>
+<td>your second test address</td>
+<td>Label Receipts, not forwarded (no Client-Requests label)</td>
+</tr>
+</tbody>
+</table>
+<h2>Known limits</h2>
+<ul>
+<li>Matches subject and sender only; does not read the body or attachments.</li>
+<li>The first run can forward real invoices from the last 2 days: keep ACCOUNTING_EMAIL on your own inbox until tested.</li>
+<li>Forwards only the newest message it finds in a thread. A reply in an already-labeled invoice thread may be forwarded too.</li>
+<li>Subject keywords can over-match (e.g. newsletters). Start narrow.</li>
+<li>Do not forward to the same account that is being sorted (loop risk).</li>
+<li>Daily Apps Script email and runtime quotas apply; check Google's current limits. If the email quota runs out, forwards fail, those threads stay unlabeled and retry after the reset, and other rules keep running.</li>
+</ul>
+<h2>Setup checklist</h2>
+<ul>
+<li>[ ] Labels created</li>
+<li>[ ] Client filter created (domains only)</li>
+<li>[ ] Temporary test filter created (test address + subject 'logo review')</li>
+<li>[ ] Separate inbox chosen as ACCOUNTING_EMAIL (own second inbox while testing)</li>
+<li>[ ] Script pasted and ACCOUNTING_EMAIL edited BEFORE any run</li>
+<li>[ ] Authorized once</li>
+<li>[ ] Trigger set (Head, Time-driven, every 10 minutes)</li>
+<li>[ ] 3 test emails sent and checked</li>
+<li>[ ] Temporary test filter deleted, real accounting address set</li>
+<li>[ ] Labels reviewed after one week</li>
+</ul><h2>Build it step by step</h2><ol><li><strong>Create three labels</strong>: In Gmail&#x27;s left sidebar, scroll to Labels and click the plus icon. Create Invoices, Client-Requests and Receipts (use a hyphen, no spaces).</li><li><strong>Create a filter for known clients</strong>: Settings gear &gt; See all settings &gt; Filters and Blocked Addresses &gt; Create a new filter. In From enter: @brightpathstudio.example OR @northwindcafe.example (replace with your real client domains). Never use just @gmail.com, which would label every Gmail sender. Click Create filter, tick &#x27;Apply the label&#x27; &gt; Client-Requests and &#x27;Never send it to Spam&#x27;, then Create filter.</li><li><strong>Create a temporary test filter</strong>: Create a second filter. From: your full second test address. Subject: logo review. Apply the label Client-Requests. Gmail requires both fields to match, so only the client-request test email is labeled by the filter; the invoice and receipt test emails are left for the script. Delete this filter after testing.</li><li><strong>Choose a separate accounting inbox</strong>: Pick an address that is NOT the Gmail account being sorted. For the first run and all testing, use your own second inbox, never your real accountant.</li><li><strong>Create the Apps Script project</strong>: Open script.google.com &gt; New project. Delete the starter code, paste the template script (two rules: Invoices and Receipts; clients are handled by the filter; forward() is wrapped in try/catch), set ACCOUNTING_EMAIL in CONFIG to your own second inbox, and save as Gmail Autopilot.</li><li><strong>Run once and authorize</strong>: MANDATORY: ACCOUNTING_EMAIL must point at your own second inbox for the first run, because the first run processes the last 2 days (LOOKBACK &#x27;newer_than:2d&#x27;) and forwards matching real invoices. Shortening LOOKBACK to &#x27;newer_than:1d&#x27; is only an extra measure and still forwards real invoices from the last 24 hours. Choose sortInbox in the function dropdown, click Run, and review the permission prompt. For a personal script you may see an unverified-app warning; continue only if you accept the permissions.</li><li><strong>Add a time-driven trigger</strong>: Click Triggers (clock icon) &gt; Add Trigger. Function: sortInbox. Deployment (&#x27;Choose which deployment should run&#x27;): Head. Event source: Time-driven. Type: Minutes timer. Interval: Every 10 minutes. Save.</li><li><strong>Send three test emails</strong>: From the second address, send: &#x27;Invoice 1042 for April&#x27; with a PDF, &#x27;Can we move the logo review to Thursday?&#x27;, and &#x27;Your receipt from Paper and Pixel&#x27;. Only the logo-review email matches the temporary filter (From AND Subject), so it alone gets Client-Requests at once. Click Run manually to skip the wait: the invoice gets Invoices and is forwarded, the receipt gets Receipts.</li><li><strong>Check results, clean up and tune</strong>: Confirm labels in Gmail, the forwarded invoice in your second inbox, and errors under Executions in Apps Script. Delete the temporary test filter. Review labels for a week, narrow or widen keywords, and only then set the real ACCOUNTING_EMAIL. Remember that a reply in an invoice thread may be forwarded too.</li></ol><section class="cta"><h2>Want more automations like this?</h2><p>Get the free Autopilot Starter Kit (ready-to-use templates) and one new automation every week by email.</p><a class="btn" href="https://set-it-on-autopilot.kit.com/04d6ec2bb2">Get the free kit</a><p style="margin-top:20px">Need the whole set? <a href="https://payhip.com/b/A7HG0">The Autopilot Toolkit</a>: tested automations you can set up in minutes.</p></section><footer>Free to use and adapt. Made by Set It On Autopilot.</footer></main><script>
+document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');
+b.className='copy';b.textContent='Copy';b.onclick=function(){navigator.clipboard.writeText(
+p.querySelector('code')?p.querySelector('code').innerText:p.innerText);b.textContent='Copied';
+setTimeout(function(){b.textContent='Copy'},1500)};p.appendChild(b)});
+</script></body></html>
