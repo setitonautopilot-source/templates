@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free template: Make an AI Agent Turn Your Notes Into a Daily Project Plan | Set It On Autopilot</title><meta name="description" content="Turn your messy notes into a one-page project brief every morning, with an n8n agent that picks your best idea and writes the next steps."><style>
+:root{--ink:#111317;--ink2:#181B21;--paper:#F4F1EA;--amber:#FFB020;--teal:#2EC4B6;--mute:#8A8F99}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);
+font:17px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:820px;margin:0 auto;padding:32px 20px 80px}
+header .brand{color:var(--amber);font-weight:800;letter-spacing:.02em;text-decoration:none}
+h1{font-size:2rem;line-height:1.2;margin:.6em 0 .3em}h2{color:var(--amber);margin-top:2em}
+h3{margin-top:1.5em}a{color:var(--teal)}.lead{color:#cfd3da;font-size:1.1rem}
+code{background:var(--ink2);padding:.1em .35em;border-radius:6px;font-size:.92em}
+pre{background:var(--ink2);padding:16px;border-radius:12px;overflow:auto;position:relative}
+pre code{padding:0;background:none}
+.copy{position:absolute;top:8px;right:8px;background:var(--amber);color:#141210;border:0;border-radius:8px;
+padding:4px 10px;font-weight:700;cursor:pointer}
+p>code,li>code{word-break:break-word}
+table{border-collapse:collapse;width:100%;margin:1em 0}th,td{border:1px solid #2a2f38;padding:8px;text-align:left}
+.video{display:inline-block;margin:12px 0;padding:10px 16px;border-radius:999px;background:var(--amber);
+color:#141210;font-weight:800;text-decoration:none}
+.cta{margin-top:48px;padding:24px;border-radius:16px;background:var(--ink2);border:1px solid #2a2f38}
+.cta h2{margin-top:0}.cta a.btn{display:inline-block;margin-top:8px;padding:10px 16px;border-radius:999px;
+background:var(--teal);color:#0b1a19;font-weight:800;text-decoration:none}
+.list a{display:block;padding:14px 0;border-bottom:1px solid #2a2f38;font-weight:700;text-decoration:none}
+footer{margin-top:48px;color:var(--mute);font-size:.9rem}
+</style></head><body><main><header><a class="brand" href="https://setitonautopilot-source.github.io/templates/">⚡ Set It On Autopilot · Free templates</a></header><h1>Free template: Make an AI Agent Turn Your Notes Into a Daily Project Plan</h1><p class="lead">Turn your messy notes into a one-page project brief every morning, with an n8n agent that picks your best idea and writes the next steps.</p><a class="video" href="https://youtu.be/wFrGCWVDFj0">▶ Watch the step-by-step video</a><h1>Daily Project Brief Agent (n8n)</h1>
+<p>Requires self-hosted n8n for the folder version (Read/Write Files from Disk is not available on n8n Cloud). Cloud users: replace the file read/write nodes with the Notion node.</p>
+<h2>Flow</h2>
+<p>Schedule Trigger -&gt; Read/Write Files from Disk (read) -&gt; Extract From File -&gt; Combine (Code) -&gt; Pick Idea (LLM #1) -&gt; Parse JSON (Code) -&gt; IF (chosen_idea not empty) -&gt; Write Brief (LLM #2) -&gt; Convert to File -&gt; Read/Write Files from Disk (write) -&gt; Send Email. IF false -&gt; Error Email (Send Email).</p>
+<p>Node names matter: later nodes reference Combine, Parse JSON and Write Brief by name.</p>
+<h2>Node settings</h2>
+<ul>
+<li>Schedule Trigger: every day, 06:30. Workflow Settings &gt; Timezone set to your zone; on Docker/self-hosted also set GENERIC_TIMEZONE.</li>
+<li>Read files: selector /data/project-notes/*.txt.</li>
+<li>Extract From File: extract text from a plain text file (label may be 'Extract From Text File'). Output field is often 'data'; check yours.</li>
+<li>Pick Idea: Gemini or OpenAI chat model, temperature 0.3.</li>
+<li>Write Brief: same model, temperature 0.5.</li>
+<li>Convert to File: text to a file (label may be 'Convert to Text File'). Text input field: the field NAME text (Write Brief's output field), not an expression. Output binary property: usually data.</li>
+</ul>
+<h2>Code node: Combine (Run Once for All Items)</h2>
+<p>const notes = $input.all().map(i =&gt; i.json.data ?? i.json.text).join('\n---\n');
+return [{ json: { notes } }];</p>
+<h2>Code node: Parse JSON (Run Once for All Items)</h2>
+<p>const item = $input.first().json;
+const raw = item.text ?? item.output ?? '';
+const clean = raw.split('<code>json').join('').split('</code>').join('').trim();
+try {
+  const parsed = JSON.parse(clean);
+  return [{ json: parsed }];
+} catch (e) {
+  return [{ json: { chosen_idea: '', reason: '', error: 'Invalid JSON from model', raw } }];
+}</p>
+<h2>IF node</h2>
+<h2>Prompt 1 (Pick Idea)</h2>
+<p>You are a careful planning assistant. Below are my profile and my raw notes, separated by ---.</p>
+<p>Profile: I am a freelance designer with about 5 free hours per week. I prefer free tools. I am not a programmer.</p>
+<p>Task: Pick the single idea with the best mix of (1) clear benefit, (2) a small first step, (3) fit with my profile. Use only the notes. Do not invent ideas.</p>
+<p>Return ONLY valid JSON, no markdown, no code fences, with fields: chosen_idea (string), reason (string, under 60 words), rejected (array of {idea, why}), risks (array of strings).</p>
+<p>Notes:</p>
+<h2>Prompt 2 (Write Brief)</h2>
+<p>You are a careful planning assistant.</p>
+<p>Profile: I am a freelance designer with about 5 free hours per week. I prefer free tools. I am not a programmer.</p>
+<p>Use these headings exactly: Goal, Why this one, First small step for today, Checklist (5 to 7 tasks as '- [ ] task'), Tools (prefer free), Time estimate (a range, label it as a guess, fit it to the profile), Open questions.
+Use only facts from the notes and the profile above. If something is unknown, put it under Open questions. Do not invent numbers, deadlines or savings. Keep it under 300 words.</p>
+<p>Notes:</p>
+<h2>Example input</h2>
+<ul>
+<li>Weekly client report. Copy numbers from the spreadsheet into a doc every Friday. Takes an hour. Maybe automate?</li>
+<li>Podcast idea about local bakeries. No time. Skip.</li>
+<li>People keep asking me the same five questions by email. Make an FAQ page or a canned reply set?</li>
+</ul>
+<h2>Expected output (shape)</h2>
+<p>Email: 'Today's project: Automate the weekly client report' with reason, brief and file path. File brief-2025-01-01.md with Goal, Why this one, First small step, a checklist, Tools, Time estimate, Open questions (for example which spreadsheet app, who receives the report). On failure: email 'Project brief failed' with the error and raw model text.</p>
+<h2>Limits</h2>
+<p>Notes are sent to the AI provider. n8n must be running for the schedule to fire. Results vary between runs. Task-list boxes render only in Markdown editors that support them. Field names and node labels can differ by n8n version.</p><h2>Build it step by step</h2><ol><li><strong>Create the notes folder</strong>: This folder version needs self-hosted n8n: the Read/Write Files from Disk node is not available on n8n Cloud (Cloud users: use Notion instead, see the extension idea). Make a folder named project-notes with 3 to 5 plain .txt files containing rough ideas. If n8n runs in Docker, mount it into the container, for example host ./project-notes to /data/project-notes, and also mount a writable /data/briefs folder for output. If n8n blocks file access outside its allowed folders, either place the folders inside the default allowed folder (commonly ~/.n8n-files) or set N8N_RESTRICT_FILE_ACCESS_TO to include /data, then restart n8n. Verify the variable for your version.</li><li><strong>Add credentials</strong>: In n8n Credentials, add a Gemini (Google AI Studio key) or OpenAI API key. For email, the simplest route is a Send Email (SMTP) credential with an app password (needs two-step verification on Google accounts). The Gmail node works too but on self-hosted n8n needs your own Google Cloud OAuth client, which takes longer to set up. Never paste keys into node fields.</li><li><strong>Schedule Trigger and timezone</strong>: Add a Schedule Trigger set to every day at 06:30. Then open the workflow&#x27;s Settings and choose your Timezone, so 06:30 means your local time. On Docker or self-hosted n8n, also set the GENERIC_TIMEZONE environment variable (for example Europe/Madrid or America/New_York) and restart. Use manual execution while testing.</li><li><strong>Read and extract notes</strong>: Add Read/Write Files from Disk (read operation) with the file selector /data/project-notes/*.txt, then an Extract From File node set to extract text from a plain text file (may be labeled Extract From Text File). Run it and note the output field name (often &#x27;data&#x27;, possibly &#x27;text&#x27;). Confirm one item per note.</li><li><strong>Combine into one item</strong>: Add a Code node named exactly Combine, mode Run Once for All Items. Paste the Combine snippet from the template spec. It joins each item&#x27;s text with &#x27;\n---\n&#x27; and returns one item with a field called notes. Adjust the field name if yours differs. Skip the Aggregate node, which outputs an array.</li><li><strong>AI step 1: pick the idea</strong>: Add a Basic LLM Chain (Gemini or OpenAI chat model) named exactly Pick Idea. Temperature 0.3. Use Prompt 1 from the template spec with your own profile. The notes come from {{ $(&#x27;Combine&#x27;).item.json.notes }}.</li><li><strong>Parse JSON</strong>: Add a Code node named exactly Parse JSON. Paste the Parse JSON snippet from the template spec. It reads the model&#x27;s text output, strips code fences, parses the JSON and returns the fields. If parsing fails it returns an empty chosen_idea plus error and raw fields. Check the LLM node&#x27;s output field name (often &#x27;text&#x27;).</li><li><strong>Guard with an IF node and error email</strong>: Add an IF node checking that {{ $json.chosen_idea }} is not empty. On the false branch, add a Send Email (SMTP) node named Error Email. Subject: Project brief failed. Body: Error: {{ $json.error }} then a blank line, then Raw model output: {{ $json.raw }}. Use the same SMTP credential as the main email. This works because the false branch still receives the Parse JSON output, which carries the error and raw fields.</li><li><strong>AI step 2: write the brief</strong>: Add a second Basic LLM Chain named Write Brief with Prompt 2, temperature 0.5. Paste the same profile block used in Prompt 1 at the top of Prompt 2, because this model cannot see Prompt 1. Reference earlier nodes by name: {{ $(&#x27;Parse JSON&#x27;).item.json.chosen_idea }}, {{ $(&#x27;Parse JSON&#x27;).item.json.reason }} and {{ $(&#x27;Combine&#x27;).item.json.notes }}. Output is Markdown, in a field usually called &#x27;text&#x27;.</li><li><strong>Save the Markdown file</strong>: Add Convert to File (text to a file, may be labeled Convert to Text File). Set its text input field to the field NAME text (the Write Brief output field), not the expression {{ $(&#x27;Write Brief&#x27;).item.json.text }}. Check the output binary property name, usually &#x27;data&#x27;. Then add Read/Write Files from Disk (write) with the path /data/briefs/brief-{{ $now.format(&#x27;yyyy-MM-dd&#x27;) }}.md and set its input binary field to the same property name (data).</li><li><strong>Send the email</strong>: Add Send Email (SMTP) or Gmail. Subject: Today&#x27;s project: {{ $(&#x27;Parse JSON&#x27;).item.json.chosen_idea }}. Body: the reason from Parse JSON, the brief text {{ $(&#x27;Write Brief&#x27;).item.json.text }}, and the file path /data/briefs/brief-{{ $now.format(&#x27;yyyy-MM-dd&#x27;) }}.md.</li><li><strong>Test and activate</strong>: Run the workflow manually with three notes, check the .md file (task boxes render only in Markdown editors that support task lists) and the email, test the IF false branch with a prompt that makes the model answer in plain prose (you should receive the &#x27;Project brief failed&#x27; email with error and raw text), restore the prompt, then toggle the workflow to Active.</li></ol><section class="cta"><h2>Want more automations like this?</h2><p>Get the free Autopilot Starter Kit (ready-to-use templates) and one new automation every week by email.</p><a class="btn" href="https://set-it-on-autopilot.kit.com/04d6ec2bb2">Get the free kit</a><p style="margin-top:20px">Need the whole set? <a href="https://payhip.com/b/A7HG0">The Autopilot Toolkit</a>: tested automations you can set up in minutes.</p></section><footer>Free to use and adapt. Made by Set It On Autopilot.</footer></main><script>
+document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');
+b.className='copy';b.textContent='Copy';b.onclick=function(){navigator.clipboard.writeText(
+p.querySelector('code')?p.querySelector('code').innerText:p.innerText);b.textContent='Copied';
+setTimeout(function(){b.textContent='Copy'},1500)};p.appendChild(b)});
+</script></body></html>
