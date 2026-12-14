@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free template: How to Automatically Give a Role in Discord (No Code) | Set It On Autopilot</title><meta name="description" content="Learn how to automatically give a role in Discord: a new member answers a form, Make checks their email against your enrollment sheet, gives the Beginner or Adv"><style>
+:root{--ink:#111317;--ink2:#181B21;--paper:#F4F1EA;--amber:#FFB020;--teal:#2EC4B6;--mute:#8A8F99}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);
+font:17px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:820px;margin:0 auto;padding:32px 20px 80px}
+header .brand{color:var(--amber);font-weight:800;letter-spacing:.02em;text-decoration:none}
+h1{font-size:2rem;line-height:1.2;margin:.6em 0 .3em}h2{color:var(--amber);margin-top:2em}
+h3{margin-top:1.5em}a{color:var(--teal)}.lead{color:#cfd3da;font-size:1.1rem}
+code{background:var(--ink2);padding:.1em .35em;border-radius:6px;font-size:.92em}
+pre{background:var(--ink2);padding:16px;border-radius:12px;overflow:auto;position:relative}
+pre code{padding:0;background:none}
+.copy{position:absolute;top:8px;right:8px;background:var(--amber);color:#141210;border:0;border-radius:8px;
+padding:4px 10px;font-weight:700;cursor:pointer}
+p>code,li>code{word-break:break-word}
+table{border-collapse:collapse;width:100%;margin:1em 0}th,td{border:1px solid #2a2f38;padding:8px;text-align:left}
+.video{display:inline-block;margin:12px 0;padding:10px 16px;border-radius:999px;background:var(--amber);
+color:#141210;font-weight:800;text-decoration:none}
+.cta{margin-top:48px;padding:24px;border-radius:16px;background:var(--ink2);border:1px solid #2a2f38}
+.cta h2{margin-top:0}.cta a.btn{display:inline-block;margin-top:8px;padding:10px 16px;border-radius:999px;
+background:var(--teal);color:#0b1a19;font-weight:800;text-decoration:none}
+.list a{display:block;padding:14px 0;border-bottom:1px solid #2a2f38;font-weight:700;text-decoration:none}
+footer{margin-top:48px;color:var(--mute);font-size:.9rem}
+</style></head><body><main><header><a class="brand" href="https://setitonautopilot-source.github.io/templates/">⚡ Set It On Autopilot · Free templates</a></header><h1>Free template: How to Automatically Give a Role in Discord (No Code)</h1><p class="lead">Learn how to automatically give a role in Discord: a new member answers a form, Make checks their email against your enrollment sheet, gives the Beginner or Advanced role, and marks the row as claimed so the same email cannot be reused. Built with Google Forms, Google Sheets, Make and Discord, all on free plans.</p><h1>Discord Auto Role From a Form, With a One-Time Enrollment Check (Free Template)</h1>
+<h2>What it does</h2>
+<p>A new member answers a three-question Google Form. Make checks their email against your enrollment sheet, then gives them the Beginner or Advanced role in your Discord server and marks the row as claimed, so the same email cannot be used twice. No code, and it works on free plans. If you do not need the enrollment check and your server is a Community server, Discord Onboarding does the simpler job for free.</p>
+<h2>What you need</h2>
+<ul>
+<li>A Discord server where you can manage roles</li>
+<li>A Google account (Forms and Sheets)</li>
+<li>A free Make account</li>
+<li>Your own Discord bot: an application named <code>Autopilot Role Bot</code> with the Manage Roles permission</li>
+</ul>
+<h2>Part 1: Roles</h2>
+<p>Create two roles in Server Settings -&gt; Roles: <code>Beginner</code> and <code>Advanced</code>. Make your course channels visible only to these roles. Drag the role named <code>Autopilot Role Bot</code> ABOVE both.</p>
+<h2>Part 2: The enrollment sheet</h2>
+<p>A Google Sheet with three columns: <code>Email</code> (lowercase, one enrolled student per row), <code>Claimed</code> (empty) and <code>Discord ID</code> (empty).</p>
+<h2>Part 3: The form</h2>
+<p>Title: <code>Welcome to Spreadsheet Basics</code></p>
+<pre><code>Q1 (short answer, required): What is your Discord user ID?
+Q2 (short answer, required): What email did you enroll with?
+Q3 (multiple choice, required): Which track fits you?
+  - Beginner
+  - Advanced
+</code></pre>
+<p>Put this in the form description:</p>
+<pre><code>How to find your ID: 1) Discord User Settings -&gt; Advanced -&gt; turn on Developer Mode. 2) Right-click your name (long-press on mobile). 3) Choose Copy User ID and paste it here.
+</code></pre>
+<h2>Part 4: The bot</h2>
+<ol>
+<li>Discord Developer Portal -&gt; New Application, named <code>Autopilot Role Bot</code>.</li>
+<li>Bot -&gt; Reset Token -&gt; copy it. The token is secret and shown only once; never share it.</li>
+<li>In Make, create the Discord connection with the option for your own bot and paste the token.</li>
+<li>OAuth2 -&gt; URL Generator: scope <code>bot</code>, permission <code>Manage Roles</code>. Open the generated URL and pick your server.</li>
+</ol>
+<h2>Part 5: The Make scenario</h2>
+<ol>
+<li>Module 1: Google Forms -&gt; Watch Responses. Select your form. Run once with a test answer so the fields load.</li>
+<li>Module 2: Google Sheets -&gt; Search Rows. Select your enrollment sheet and filter: Email Equal to the Q2 answer wrapped in trim() and then lower(), AND Claimed is empty. If no row matches, nothing is returned and the scenario stops for that response.</li>
+<li>Module 3: Router.</li>
+<li>Route 1 filter: the Q3 answer Equal to <code>Beginner</code>. Then add Discord -&gt; Add a Role to a Member: select your server, map Q1 (user ID) as the member, select the Beginner role. Then Google Sheets -&gt; Update a Row: use the row number from Search Rows, set Claimed to <code>claimed</code> and Discord ID to the Q1 answer.</li>
+<li>Route 2 filter: the Q3 answer Equal to <code>Advanced</code>. Same two modules with the Advanced role.</li>
+<li>Set the schedule (every 15 minutes on the free plan) and turn the scenario on.</li>
+</ol>
+<p>If a module label differs in your version of Make, open the module's settings and look for the same field name.</p>
+<h2>Example</h2>
+<p>Input (form answer):</p>
+<pre><code>What is your Discord user ID? 123456789012345678
+What email did you enroll with? Maya@Example.com
+Which track fits you? Beginner
+</code></pre>
+<p>Expected output: if maya@example.com is on the sheet and not claimed, within about 15 minutes the member with that ID shows the Beginner role and sees the course channels, and the row shows <code>claimed</code> plus the ID. If not, nothing happens.</p>
+<h2>Common problems</h2>
+<ul>
+<li>Missing Permissions: the <code>Autopilot Role Bot</code> role is below Beginner or Advanced. Drag it higher, also check the bot has Manage Roles, then run it again on the same answer (re-run the failed execution, or right-click the trigger and choose where to start). If Make has already consumed that response and skips it, submit the form again. The failed run never reached Update a Row, so the row should still be unclaimed.</li>
+<li>Unknown Member: the person has not joined your server yet, or the ID has a typo. Ask them to join first and copy the ID again, then run it again on the same answer. If Make does not reprocess that response, have them resubmit the form with the correct ID. Nothing is marked claimed until the role was given.</li>
+<li>Nothing happens: the scenario is off, the schedule has not run yet, the email is not on the sheet (check spelling), or the row is already claimed. Use Run once.</li>
+<li>Role deleted: the module errors. Recreate the role and select it again in the module.</li>
+<li>Someone needs a redo: remove their role and clear the Claimed cell on their row.</li>
+<li>Existing members: post the form link in your announcements channel so they can answer too.</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>Free Make plan has a monthly operations limit and a minimum interval between runs. Check your plan.</li>
+<li>The claim stops one email being used twice, but anyone who guesses an unclaimed email can still claim it, and anyone can type any user ID. For paid courses, check payment yourself.</li>
+<li>To remove a role later, use Discord -&gt; Remove a Role from a Member with the same user ID.</li>
+</ul><h2>Build it step by step</h2><ol><li><strong>Create the roles</strong>: In Discord, open Server Settings -&gt; Roles. Create &#x27;Beginner&#x27; and &#x27;Advanced&#x27;. Set your course channels so only these roles can view them.</li><li><strong>Prepare the enrollment sheet</strong>: In Google Sheets, create a sheet with three columns: Email (lowercase, one enrolled student per row), Claimed (leave empty) and Discord ID (leave empty). The scenario checks against this list and fills the other two columns.</li><li><strong>Create the Google Form</strong>: New form &#x27;Welcome to Spreadsheet Basics&#x27;. Q1: short answer &#x27;What is your Discord user ID?&#x27; (required). Q2: short answer &#x27;What email did you enroll with?&#x27; (required). Q3: multiple choice &#x27;Which track fits you?&#x27; with options Beginner and Advanced (required). Add the steps to copy the user ID in the form description.</li><li><strong>Create your own Discord bot</strong>: In the Discord Developer Portal create an application named &#x27;Autopilot Role Bot&#x27;. Open Bot, click Reset Token and copy it (it is secret and shown only once). In Make, create the Discord connection using the option for your own bot and paste the token. Then open OAuth2 -&gt; URL Generator, tick the scope &#x27;bot&#x27; and the permission &#x27;Manage Roles&#x27;, open the generated URL and pick your server.</li><li><strong>Fix role order</strong>: In Server Settings -&gt; Roles, drag the role named &#x27;Autopilot Role Bot&#x27; above Beginner and Advanced. A bot can only assign roles below its own. Do this after the failing test, so viewers see the error first.</li><li><strong>Build the scenario</strong>: In Make: Google Forms -&gt; Watch Responses (choose your form, run once to load fields) -&gt; Google Sheets -&gt; Search Rows (your enrollment sheet, filter: Email equals the form&#x27;s email wrapped in trim() and lower(), and Claimed is empty) -&gt; Router.</li><li><strong>Add the routes</strong>: Route 1 filter: track answer equals Beginner. Route 2 filter: track answer equals Advanced. Each route ends with Discord -&gt; Add a Role to a Member (pick the server, map the user ID answer, pick the matching role), followed by Google Sheets -&gt; Update a Row (use the row number from Search Rows, set Claimed to &#x27;claimed&#x27; and Discord ID to the Q1 answer).</li><li><strong>Schedule and activate</strong>: Set the scenario schedule (every 15 minutes on the free plan) and switch it on.</li><li><strong>Test with a second account</strong>: Add the test account&#x27;s email to the sheet, join with the second account, submit the form with its user ID, click Run once, and check the member list. If Make shows Missing Permissions, drag the Autopilot Role Bot role above Beginner and Advanced and run it again on the same answer (for example from the failed run in the scenario history, or by right-clicking the trigger and choosing where to start). If Make has already consumed that response and skips it, submit the form again and run once. Confirm the row shows &#x27;claimed&#x27;. The failed run never reached Update a Row, so the Claimed cell should still be empty before the retry.</li><li><strong>Test the stranger and the scheduled run</strong>: Submit the form with an email that is not on the sheet and run once: Search Rows returns nothing and no role is given. Then remove the role from the test account, clear its Claimed cell, submit the form at a noted time, close Make and wait for the next scheduled run. The role should appear without any click.</li></ol><section class="cta"><h2>Want more automations like this?</h2><p>Get the free Autopilot Starter Kit (ready-to-use templates) and one new automation every week by email.</p><a class="btn" href="https://set-it-on-autopilot.kit.com/04d6ec2bb2">Get the free kit</a><p style="margin-top:20px">Need the whole set? <a href="https://payhip.com/b/A7HG0">The Autopilot Toolkit</a>: tested automations you can set up in minutes.</p></section><footer>Free to use and adapt. Made by Set It On Autopilot.</footer></main><script>
+document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');
+b.className='copy';b.textContent='Copy';b.onclick=function(){navigator.clipboard.writeText(
+p.querySelector('code')?p.querySelector('code').innerText:p.innerText);b.textContent='Copied';
+setTimeout(function(){b.textContent='Copy'},1500)};p.appendChild(b)});
+</script></body></html>
