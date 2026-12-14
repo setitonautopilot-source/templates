@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Free template: Claude Code vs n8n: Same Weekly Report Built Both Ways | Set It On Autopilot</title><meta name="description" content=""><style>
+:root{--ink:#111317;--ink2:#181B21;--paper:#F4F1EA;--amber:#FFB020;--teal:#2EC4B6;--mute:#8A8F99}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);
+font:17px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:820px;margin:0 auto;padding:32px 20px 80px}
+header .brand{color:var(--amber);font-weight:800;letter-spacing:.02em;text-decoration:none}
+h1{font-size:2rem;line-height:1.2;margin:.6em 0 .3em}h2{color:var(--amber);margin-top:2em}
+h3{margin-top:1.5em}a{color:var(--teal)}.lead{color:#cfd3da;font-size:1.1rem}
+code{background:var(--ink2);padding:.1em .35em;border-radius:6px;font-size:.92em}
+pre{background:var(--ink2);padding:16px;border-radius:12px;overflow:auto;position:relative}
+pre code{padding:0;background:none}
+.copy{position:absolute;top:8px;right:8px;background:var(--amber);color:#141210;border:0;border-radius:8px;
+padding:4px 10px;font-weight:700;cursor:pointer}
+p>code,li>code{word-break:break-word}
+table{border-collapse:collapse;width:100%;margin:1em 0}th,td{border:1px solid #2a2f38;padding:8px;text-align:left}
+.video{display:inline-block;margin:12px 0;padding:10px 16px;border-radius:999px;background:var(--amber);
+color:#141210;font-weight:800;text-decoration:none}
+.cta{margin-top:48px;padding:24px;border-radius:16px;background:var(--ink2);border:1px solid #2a2f38}
+.cta h2{margin-top:0}.cta a.btn{display:inline-block;margin-top:8px;padding:10px 16px;border-radius:999px;
+background:var(--teal);color:#0b1a19;font-weight:800;text-decoration:none}
+.list a{display:block;padding:14px 0;border-bottom:1px solid #2a2f38;font-weight:700;text-decoration:none}
+footer{margin-top:48px;color:var(--mute);font-size:.9rem}
+</style></head><body><main><header><a class="brand" href="https://setitonautopilot-source.github.io/templates/">⚡ Set It On Autopilot · Free templates</a></header><h1>Free template: Claude Code vs n8n: Same Weekly Report Built Both Ways</h1><h1>Weekly Report Kit: n8n and Claude Code, plus a decision checklist</h1>
+<p>This template builds the same Monday email twice, so you can compare the two tools on your own data. The email shows total hours, total billed and the top client from a Google Sheet.</p>
+<h2>What you need</h2>
+<ul>
+<li>A Google account with Google Sheets and Gmail</li>
+<li>n8n: n8n Cloud (free trial, then paid) or a self-hosted copy (free software, but you must create your own Google OAuth credentials in Google Cloud Console)</li>
+<li>Claude Code (needs a paid Claude plan or API credit) or Gemini CLI (has a free tier with daily limits) to write the script</li>
+<li>About 30 minutes per version, more for self-hosted n8n because of the Google OAuth setup</li>
+</ul>
+<h2>Part 1: The sheet</h2>
+<p>Name it Client Hours. Row 1 headers must match exactly:</p>
+<pre><code>Date | Client | Hours | Rate
+</code></pre>
+<p>Example rows:</p>
+<pre><code>2025-03-03 | Bright Bakery | 3.5 | 60
+2025-03-03 | Nova Dental | 2 | 60
+2025-03-04 | Bright Bakery | 4 | 60
+</code></pre>
+<p>Rules: Hours and Rate are numbers (3.5, not 'three and a half'). A text cell is silently skipped, so the totals come out too low and no error appears.</p>
+<p>IMPORTANT: neither script filters by date. Both sum every row in the tab. So the Client Hours tab must hold ONE week of rows only. After the Monday email arrives, move last week's rows to an Archive tab or clear them. If you forget, next week's email double-counts this week. The Date column is for your own reference.</p>
+<p>Expected result for the full 41-row example: 52.5 hours, 3,150 dollars billed, top client Bright Bakery with 14 hours. If row 2 (3.5 h) contains the text 'three and a half', the email shows 49 hours and 2,940 dollars instead.</p>
+<h2>Part 2: n8n version</h2>
+<ol start="0">
+<li>Credentials: on n8n Cloud, connect Google Sheets and Gmail with the Sign in with Google option. On self-hosted n8n, create an OAuth client in Google Cloud Console (enable the Google Sheets API and Gmail API, set up the consent screen, add yourself as a test user, use the redirect URL n8n shows) and paste the client ID and secret into n8n.</li>
+<li>Schedule Trigger: every 1 week, Monday, 8:00.</li>
+<li>Google Sheets node: operation Get Row(s), pick your Client Hours file and the Client Hours tab.</li>
+<li>Code node: mode Run Once for All Items, language JavaScript. Paste:</li>
+</ol>
+<pre><code class="language-javascript">const rows = $input.all().map(i =&gt; i.json);
+let hours = 0;
+let billed = 0;
+const byClient = {};
+for (const r of rows) {
+  const h = Number(r.Hours);
+  const rate = Number(r.Rate);
+  const client = String(r.Client || '').trim();
+  if (!client || isNaN(h)) continue;
+  hours += h;
+  billed += h * (isNaN(rate) ? 0 : rate);
+  byClient[client] = (byClient[client] || 0) + h;
+}
+const top = Object.entries(byClient).sort((a, b) =&gt; b[1] - a[1])[0] || ['none', 0];
+const lines = [
+  'Weekly report',
+  'Total hours: ' + hours,
+  'Total billed: $' + billed.toFixed(2),
+  'Top client: ' + top[0] + ' (' + top[1] + ' h)'
+];
+return [{ json: { hours, billed, topClient: top[0], message: lines.join('\n') } }];
+</code></pre>
+<p>This code sums every row it receives (no date filter) and skips rows where Hours is not a number. It already trims client names. In the video we first recorded it without .trim() to show the week-three bug. To reproduce it, remove .trim() and add a row with a trailing space after Bright Bakery.</p>
+<ol start="4">
+<li>Gmail node: operation Send a message. To: your address. Subject: Weekly report. Email Type: Text (the default is HTML, which would show the report as one line because the code uses line breaks, not <br>). Message: expression below.</li>
+</ol>
+<pre><code></code></pre>
+<ol start="5">
+<li>Run the workflow once, check the email, then switch the workflow to Active. If you forget this, the schedule never fires.</li>
+</ol>
+<h2>Part 3: Claude Code version</h2>
+<p>First publish the sheet: in Google Sheets choose File &gt; Share &gt; Publish to web, pick the Client Hours sheet and the format CSV, click Publish and copy the link into the environment variable SHEET_CSV_URL.</p>
+<p>Then open a terminal in an empty folder, start Claude Code and paste this prompt:</p>
+<pre><code>Write a Python script called weekly_report.py. It reads a Google Sheet published as CSV (URL in the environment variable SHEET_CSV_URL). Columns: Date, Client, Hours, Rate. Add the hours, multiply hours by rate for the total billed, and find the client with the most hours (trim spaces in client names). Email me the summary through Gmail SMTP using the environment variables GMAIL_USER and GMAIL_APP_PASSWORD. Use only the Python standard library. Ask me before installing anything.
+</code></pre>
+<p>In the video our first prompt did not include the phrase about trimming spaces; this template prompt does. To reproduce the week-three bug, delete that phrase before running it.</p>
+<p>A working script looks like this (yours may differ slightly). It sums every row of the published tab and skips rows whose Hours or Rate is not a number:</p>
+<pre><code class="language-python">import csv
+import io
+import os
+import smtplib
+import urllib.request
+from email.message import EmailMessage
+
+url = os.environ['SHEET_CSV_URL']
+user = os.environ['GMAIL_USER']
+password = os.environ['GMAIL_APP_PASSWORD']
+
+text = urllib.request.urlopen(url).read().decode('utf-8')
+hours = 0.0
+billed = 0.0
+by_client = {}
+for row in csv.DictReader(io.StringIO(text)):
+    client = row['Client'].strip()
+    try:
+        h = float(row['Hours'])
+        rate = float(row['Rate'])
+    except ValueError:
+        continue
+    if not client:
+        continue
+    hours += h
+    billed += h * rate
+    by_client[client] = by_client.get(client, 0) + h
+
+top = max(by_client.items(), key=lambda x: x[1]) if by_client else ('none', 0)
+body = '\n'.join([
+    'Weekly report',
+    f'Total hours: {hours}',
+    f'Total billed: ${billed:.2f}',
+    f'Top client: {top[0]} ({top[1]} h)',
+])
+
+msg = EmailMessage()
+msg['Subject'] = 'Weekly report'
+msg['From'] = user
+msg['To'] = user
+msg.set_content(body)
+
+with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
+    server.login(user, password)
+    server.send_message(msg)
+</code></pre>
+<p>Setup notes:
+- The published CSV link lets anyone with the link read the sheet, so keep private client names out or use a copy with codes instead of names.
+- Gmail needs an app password. Turn on 2-step verification in your Google account first, then create the app password. Do not use your normal password.
+- Schedule (Mac/Linux), set the three variables at the top of your crontab, then add:</p>
+<pre><code>0 8 * * 1 python3 /full/path/to/weekly_report.py
+</code></pre>
+<p>On Windows use Task Scheduler with a weekly Monday 8:00 trigger. The computer must be on at that time.</p>
+<h2>Part 4: Costs and where it runs</h2>
+<ul>
+<li>n8n self-hosted: free software, but you maintain it and create your own Google OAuth credentials in Google Cloud Console (extra setup time, the hardest step for beginners).</li>
+<li>n8n Cloud: free trial, then paid plans. Connecting Google is simpler.</li>
+<li>Running with your computer off: needs n8n Cloud or a server that is always on. Self-hosted n8n on your own laptop has the same limitation as a cron job: if the laptop is off or asleep, nothing runs.</li>
+<li>Claude Code: needs a paid Claude plan or API credit. The script is written once, and the weekly run uses no AI and no tokens.</li>
+<li>Free option: Gemini CLI has a free tier with daily limits and can write the same script.</li>
+</ul>
+<h2>Part 5: Decision checklist</h2>
+<p>Choose n8n if:
+- you want to see every step as a box
+- someone else will maintain it
+- the job must run while your computer is off AND you will pay for n8n Cloud or run an always-on server</p>
+<p>Choose Claude Code if:
+- you are comfortable with a terminal
+- the job is a one-off script
+- the logic would take a dozen boxes in n8n</p>
+<p>If both lists fit and you will pay for n8n Cloud, start with n8n, because the schedule is the part beginners forget. If you want the free path, either tool works as long as the computer is on at 8:00 on Monday.</p>
+<h2>Safety</h2>
+<ul>
+<li>Before any AI edits your script, copy the file. Before it edits a workflow, download the workflow as JSON.</li>
+<li>Do not give an AI tool shell access to a server unless you understand what it can run.</li>
+<li>Neither tool checks that your hours are correct. The report is only as good as the sheet.</li>
+</ul>
+<h2>Common problems</h2>
+<ul>
+<li>Gmail refuses the login: use an app password, with 2-step verification on.</li>
+<li>n8n email arrives as one long line: set the Gmail node Email Type to Text.</li>
+<li>Top client appears twice: a trailing space in the name. Both snippets above trim names; if you removed the trim, put it back.</li>
+<li>Totals are too low: some Hours cells contain text (for example 'three and a half'), and those rows are skipped without an error. Replace them with numbers.</li>
+<li>Totals are suspiciously high: last week's rows are still in the tab. The report does not filter by date, so archive or clear old rows after each Monday email.</li>
+<li>n8n email never arrives on Monday: the workflow is not set to Active, or n8n is self-hosted on a computer that was off.</li>
+<li>Script does not run on Monday: the computer was off or asleep.</li>
+</ul><h2>Build it step by step</h2><ol><li><strong>Prepare the Google Sheet</strong>: Create a sheet named Client Hours with the headers Date, Client, Hours, Rate in row 1. Hours and Rate must be numbers (3.5, not &#x27;three and a half&#x27;; a text cell is silently skipped and the totals come out too low). Neither script filters by date: they sum every row. So keep only one week of rows in this tab, and after the Monday email arrives, move last week&#x27;s rows to an Archive tab or clear them. Otherwise next week&#x27;s report double-counts this one.</li><li><strong>n8n: connect Google (credentials)</strong>: On n8n Cloud, the Google Sheets and Gmail nodes can usually connect with a Sign in with Google button. On self-hosted n8n you must first create your own OAuth client in Google Cloud Console: create a project, enable the Google Sheets API and the Gmail API, set up the consent screen, add your account as a test user, create OAuth credentials with the redirect URL shown in n8n, and paste the client ID and secret into n8n. Plan extra setup time and expect this to be the hardest part for a beginner.</li><li><strong>n8n: add the Schedule Trigger</strong>: New workflow &gt; add Schedule Trigger &gt; interval Weeks, every 1 week, Monday, 8:00. Check the workflow timezone in its settings.</li><li><strong>n8n: read the sheet</strong>: Add a Google Sheets node, resource Sheet Within Document, operation Get Row(s). Connect your Google account, choose the Client Hours file and the Client Hours tab (not the Archive tab), then run the node and check that all rows appear.</li><li><strong>n8n: calculate the report</strong>: Add a Code node, mode Run Once for All Items, language JavaScript. Paste the code from the template. It sums hours, multiplies by rate, trims client names and finds the top client. It does not filter by date, so the tab must hold one week only. In the video, the first recording used a version without the trim to show the week-three bug; the template already includes the fix.</li><li><strong>n8n: send the email</strong>: Add a Gmail node, operation Send a message. Set To to your address, Subject to &#x27;Weekly report&#x27;, Email Type to Text (the default sends HTML and the line breaks would collapse into one line), and Message to the expression {{ $json.message }}. Run the workflow once, then switch it to Active.</li><li><strong>Claude Code: publish the sheet as CSV</strong>: In Google Sheets choose File &gt; Share &gt; Publish to web, pick the Client Hours sheet and the format Comma-separated values (.csv), click Publish and copy the link. Save it in the environment variable SHEET_CSV_URL. Anyone with the link can read the data, so keep private client names out or use codes.</li><li><strong>Claude Code: describe the job</strong>: In an empty folder, open a terminal and start Claude Code. Paste the prompt from the template. Let it ask its questions and write weekly_report.py.</li><li><strong>Claude Code: Gmail app password</strong>: Turn on 2-step verification in your Google account, create an app password, and store it with the sheet CSV URL in environment variables. Run the script and fix any error by pasting it back to Claude Code.</li><li><strong>Claude Code: schedule it</strong>: Ask Claude Code for a cron entry (Mac/Linux) or a Task Scheduler task (Windows) that runs the script every Monday at 8:00. Your computer must be on and awake at that time.</li><li><strong>Show the silent-skip error</strong>: To see what a text cell does, type &#x27;three and a half&#x27; in the Hours cell of row 2 (Bright Bakery, March 3) of the 41-row example. Both tools skip that row without any error and the email reads 49 hours and $2,940 instead of 52.5 hours and $3,150. Replace it with 3.5 to fix it.</li><li><strong>Week three: reproduce and fix the trailing space</strong>: To see the bug yourself, add a row with &#x27;Bright Bakery &#x27; (trailing space), and remove .trim() from the n8n Code node or .strip() from the Python script. The top client splits in two. Put the trim back to fix it. The template versions already include it.</li><li><strong>Back up before AI edits</strong>: Before asking any AI tool to change the script or workflow, copy weekly_report.py to a backup file and download the n8n workflow as JSON.</li><li><strong>Score both builds</strong>: Write down setup minutes, errors, whether the schedule works unattended and what each costs. Use the decision checklist in the template to choose.</li></ol><section class="cta"><h2>Want more automations like this?</h2><p>Get the free Autopilot Starter Kit (ready-to-use templates) and one new automation every week by email.</p><a class="btn" href="https://set-it-on-autopilot.kit.com/04d6ec2bb2">Get the free kit</a><p style="margin-top:20px">Need the whole set? <a href="https://payhip.com/b/A7HG0">The Autopilot Toolkit</a>: tested automations you can set up in minutes.</p></section><footer>Free to use and adapt. Made by Set It On Autopilot.</footer></main><script>
+document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');
+b.className='copy';b.textContent='Copy';b.onclick=function(){navigator.clipboard.writeText(
+p.querySelector('code')?p.querySelector('code').innerText:p.innerText);b.textContent='Copied';
+setTimeout(function(){b.textContent='Copy'},1500)};p.appendChild(b)});
+</script></body></html>
